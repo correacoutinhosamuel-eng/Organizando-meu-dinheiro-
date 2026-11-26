@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1f8a5b">
+<meta name="description" content="Organize seu dinheiro e divida seu orçamento automaticamente.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png" type="image/png">
+<title>Organizador de Dinheiro</title>
+<style>
+:root{--bg:#f5f7f4;--card:#fff;--tx:#1b2a22;--mut:#667a6f;--bd:#dfe6e1;--ac:#1f8a5b;
+--c1:#e0713a;--c2:#d9a521;--c3:#1f8a5b;--c4:#3a7bd5;--c5:#8a5bd5;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#101613;--card:#18211c;--tx:#e8f0ea;--mut:#93a89a;--bd:#2a3730;--ac:#3fc98a}}
+:root[data-theme="dark"]{--bg:#101613;--card:#18211c;--tx:#e8f0ea;--mut:#93a89a;--bd:#2a3730;--ac:#3fc98a}
+html{color-scheme:light dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.4}
+main{max-width:560px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:1.4rem;margin:0 0 4px}
+p.sub{margin:0 0 18px;color:var(--mut);font-size:.9rem}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:16px;padding:16px;margin-bottom:14px}
+label{font-size:.85rem;color:var(--mut)}
+.big{width:100%;font-size:1.6rem;font-weight:700;padding:10px 12px;border:1px solid var(--bd);border-radius:12px;background:var(--bg);color:var(--tx);margin-top:6px}
+.row{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--bd)}
+.row:first-of-type{border-top:0}
+.dot{width:12px;height:12px;border-radius:50%;flex:none}
+.nm{flex:1;min-width:0}
+.nm b{display:block;font-size:.95rem}
+.nm span{font-size:.8rem;color:var(--mut)}
+.val{font-weight:700;white-space:nowrap}
+.pct{width:64px;padding:6px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--tx);text-align:right;font-size:.9rem}
+.bar{display:flex;height:16px;border-radius:8px;overflow:hidden;background:var(--bd);margin:12px 0 4px}
+.bar div{height:100%;transition:width .25s}
+.sum{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.sum .card{margin:0;text-align:center}
+.sum small{display:block;color:var(--mut);font-size:.78rem}
+.sum strong{font-size:1.25rem}
+.free{background:var(--ac);color:#fff;border-color:var(--ac)}
+.free small{color:#e6fff3}
+.warn{color:#d9482b;font-size:.85rem;margin-top:8px;display:none}
+button{font:inherit;border:1px solid var(--bd);background:var(--card);color:var(--tx);padding:9px 14px;border-radius:10px;cursor:pointer}
+button.p{background:var(--ac);color:#fff;border-color:var(--ac)}
+.btns{display:flex;gap:8px;flex-wrap:wrap}
+</style>
+</head>
+<body>
+<main>
+<h1>💰 Organizador de Dinheiro</h1>
+<p class="sub">Digite quanto você recebeu e a divisão é feita automaticamente.</p>
+
+<div class="card">
+<label for="inc">Quanto você recebeu (R$)</label>
+<input id="inc" class="big" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0,00">
+</div>
+
+<div class="sum">
+<div class="card"><small>Saldo total</small><strong id="tot">R$ 0,00</strong></div>
+<div class="card free"><small>Sobra para gastar</small><strong id="free">R$ 0,00</strong></div>
+</div>
+
+<div class="card" style="margin-top:14px">
+<div class="bar" id="bar"></div>
+<div id="list"></div>
+<div class="warn" id="warn"></div>
+<div class="btns" style="margin-top:12px">
+<button class="p" id="auto">Dividir automaticamente</button>
+<button id="reset">Restaurar padrão</button>
+</div>
+</div>
+<p class="sub">Dica: ajuste as porcentagens ao seu gosto. A soma deve dar 100%.</p>
+</main>
+<script>
+var DEF=[
+{n:"Aluguel",d:"Moradia",p:30,c:"var(--c1)"},
+{n:"Contas",d:"Luz, água, internet, cartão",p:20,c:"var(--c2)"},
+{n:"Investimento",d:"Reserva e futuro",p:15,c:"var(--c3)"},
+{n:"Viagem",d:"Lazer e passeios",p:10,c:"var(--c4)"},
+{n:"Livre para gastar",d:"O que sobra",p:25,c:"var(--c5)"}];
+var S=JSON.parse(JSON.stringify(DEF)),inc=0;
+try{var sv=JSON.parse(localStorage.getItem("orgdin")||"null");if(sv&&sv.p&&sv.p.length==5){sv.p.forEach(function(v,i){S[i].p=v});inc=sv.inc||0}}catch(e){}
+var $=function(i){return document.getElementById(i)};
+var fmt=function(v){return v.toLocaleString("pt-BR",{style:"currency",currency:"BRL"})};
+function save(){try{localStorage.setItem("orgdin",JSON.stringify({inc:inc,p:S.map(function(x){return x.p})}))}catch(e){}}
+function render(){
+var sum=S.reduce(function(a,x){return a+x.p},0);
+$("tot").textContent=fmt(inc);
+$("free").textContent=fmt(inc*S[4].p/100);
+$("bar").innerHTML=S.map(function(x){return '<div style="width:'+Math.max(0,Math.min(100,x.p))+'%;background:'+x.c+'"></div>'}).join("");
+$("list").innerHTML=S.map(function(x,i){return '<div class="row"><span class="dot" style="background:'+x.c+'"></span><div class="nm"><b>'+x.n+'</b><span>'+x.d+'</span></div><div class="val">'+fmt(inc*x.p/100)+'</div><input class="pct" type="number" inputmode="decimal" min="0" max="100" value="'+x.p+'" data-i="'+i+'">%</div>'}).join("");
+var w=$("warn");
+if(Math.abs(sum-100)>0.01){w.style.display="block";w.textContent="A soma está em "+sum.toFixed(1).replace(".",",")+"%. Ajuste para chegar a 100%."}else w.style.display="none";
+document.querySelectorAll(".pct").forEach(function(el){el.onchange=function(){S[+el.dataset.i].p=Math.max(0,parseFloat(el.value)||0);save();render()}});
+}
+$("inc").value=inc||"";
+$("inc").oninput=function(){inc=Math.max(0,parseFloat(this.value)||0);save();
+var sum=S.reduce(function(a,x){return a+x.p},0);
+$("tot").textContent=fmt(inc);$("free").textContent=fmt(inc*S[4].p/100);
+document.querySelectorAll(".val").forEach(function(el,i){el.textContent=fmt(inc*S[i].p/100)})};
+$("auto").onclick=function(){var s=S.reduce(function(a,x,i){return i<4?a+x.p:a},0);S[4].p=Math.max(0,+(100-s).toFixed(2));save();render()};
+$("reset").onclick=function(){S.forEach(function(x,i){x.p=DEF[i].p});save();render()};
+render();
+</script>
+<script>
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", function () {
+    navigator.serviceWorker.register("./sw.js").catch(function (err) {
+      console.log("Não foi possível registrar o modo offline:", err);
+    });
+  });
+}
+</script>
+</body>
+</html>
